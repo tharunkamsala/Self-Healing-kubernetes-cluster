@@ -1,0 +1,17 @@
+apiVersion: v2
+name: self-healing
+description: Self-Healing Kubernetes Platform with RL-based recovery actions
+type: application
+version: 1.0.0
+appVersion: "1.0.0"
+keywords:
+  - kubernetes
+  - self-healing
+  - reinforcement-learning
+  - machine-learning
+  - automation
+  - reliability
+home: https://github.com/tharun/self-healing-k8s
+maintainers:
+  - name: Tharun
+    email: tharun@example.com

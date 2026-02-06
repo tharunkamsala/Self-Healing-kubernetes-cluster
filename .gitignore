@@ -1,0 +1,28 @@
+# Go binaries
+bin/
+
+# Q-table files (runtime generated)
+qtable.json
+
+# Keep pretrained Q-tables
+!qtable_pretrained.json
+!data/*.json
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Test coverage
+coverage.out
+coverage.html
+
+# Kubernetes secrets (if any)
+*.pem
+*.key
+secrets/

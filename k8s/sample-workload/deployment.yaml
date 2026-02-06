@@ -1,0 +1,98 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sample-app
+  namespace: self-healing
+  labels:
+    app: sample-app
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: sample-app
+  template:
+    metadata:
+      labels:
+        app: sample-app
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+    spec:
+      containers:
+        - name: stress-app
+          # Use a stress-test image that consumes resources
+          image: progrium/stress
+          command: ["stress"]
+          args:
+            - "--cpu"
+            - "1"
+            - "--vm"
+            - "1"
+            - "--vm-bytes"
+            - "50M"
+            - "--timeout"
+            - "3600s"
+          ports:
+            - containerPort: 8080
+          resources:
+            requests:
+              memory: "64Mi"
+              cpu: "50m"
+            limits:
+              memory: "128Mi"
+              cpu: "200m"
+          livenessProbe:
+            exec:
+              command:
+                - cat
+                - /proc/1/status
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          readinessProbe:
+            exec:
+              command:
+                - cat
+                - /proc/1/status
+            initialDelaySeconds: 3
+            periodSeconds: 5
+---
+# Alternative lightweight stress app using busybox
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sample-app-light
+  namespace: self-healing
+  labels:
+    app: sample-app-light
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: sample-app-light
+  template:
+    metadata:
+      labels:
+        app: sample-app-light
+      annotations:
+        prometheus.io/scrape: "true"
+    spec:
+      containers:
+        - name: busybox
+          image: busybox:latest
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              while true; do
+                # Generate some CPU load
+                dd if=/dev/zero of=/dev/null bs=1M count=100 2>/dev/null
+                # Use some memory
+                head -c 20M /dev/zero | tail
+                sleep 2
+              done
+          resources:
+            requests:
+              memory: "32Mi"
+              cpu: "10m"
+            limits:
+              memory: "64Mi"
+              cpu: "100m"

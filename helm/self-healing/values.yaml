@@ -1,0 +1,135 @@
+# Default values for self-healing Kubernetes platform
+# These can be overridden via --set or -f values.yaml
+
+# Image configuration
+image:
+  repository: self-healing-k8s
+  tag: latest
+  pullPolicy: IfNotPresent
+
+# Healer agent configuration
+healer:
+  # Mode: "train" or "inference"
+  mode: inference
+  
+  # Training configuration
+  training:
+    episodes: 100
+    stepsPerEpisode: 50
+    fast: false
+  
+  # RL Agent configuration
+  agent:
+    type: "qlearning"  # "qlearning" or "dqn"
+    learningRate: 0.1
+    discountFactor: 0.95
+    explorationRate: 1.0
+    epsilonDecay: 0.995
+  
+  # Rate limiting
+  rateLimit:
+    cooldownSeconds: 60
+    maxActionsPerHour: 20
+  
+  # Q-table/Model persistence
+  persistence:
+    enabled: true
+    path: /data/qtable.json
+
+# Target workload configuration
+target:
+  namespace: self-healing
+  workload: sample-app
+  labelSelector: "app=sample-app"
+
+# Prometheus configuration
+prometheus:
+  # Use external Prometheus or deploy one
+  external: false
+  url: "http://prometheus:9090"
+  
+  # Internal Prometheus (if external: false)
+  internal:
+    enabled: true
+    retention: 15d
+    resources:
+      requests:
+        memory: 256Mi
+        cpu: 100m
+      limits:
+        memory: 512Mi
+        cpu: 500m
+
+# Dashboard configuration
+dashboard:
+  enabled: true
+  port: 8080
+  service:
+    type: ClusterIP
+    # Use NodePort or LoadBalancer for external access
+    # type: NodePort
+    # nodePort: 30080
+
+# Alerting configuration
+alerting:
+  enabled: false
+  slack:
+    webhookUrl: ""
+  discord:
+    webhookUrl: ""
+  genericWebhook:
+    url: ""
+  minSeverity: "warning"  # info, warning, critical
+
+# Resource limits
+resources:
+  healer:
+    requests:
+      memory: 128Mi
+      cpu: 100m
+    limits:
+      memory: 256Mi
+      cpu: 500m
+
+# Service account configuration
+serviceAccount:
+  create: true
+  name: self-healing-agent
+  annotations: {}
+
+# RBAC configuration
+rbac:
+  create: true
+
+# Pod security context
+securityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+
+# Node selector
+nodeSelector: {}
+
+# Tolerations
+tolerations: []
+
+# Affinity rules
+affinity: {}
+
+# Additional labels
+labels: {}
+
+# Annotations
+annotations: {}
+
+# Sample workload (for testing/demo)
+sampleWorkload:
+  enabled: true
+  replicas: 3
+  image: nginx:alpine
+  resources:
+    requests:
+      memory: 32Mi
+      cpu: 10m
+    limits:
+      memory: 64Mi
+      cpu: 50m

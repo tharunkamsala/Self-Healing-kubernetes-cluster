@@ -1,0 +1,112 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "self-healing.fullname" . }}-healer
+  namespace: {{ .Values.target.namespace }}
+  labels:
+    {{- include "self-healing.labels" . | nindent 4 }}
+    app.kubernetes.io/component: healer
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "self-healing.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: healer
+  template:
+    metadata:
+      labels:
+        {{- include "self-healing.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: healer
+      {{- with .Values.annotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      serviceAccountName: {{ include "self-healing.serviceAccountName" . }}
+      {{- with .Values.securityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: healer
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args:
+            - --mode={{ .Values.healer.mode }}
+            {{- if eq .Values.healer.mode "train" }}
+            - --episodes={{ .Values.healer.training.episodes }}
+            {{- if .Values.healer.training.fast }}
+            - --fast
+            {{- end }}
+            {{- end }}
+            {{- if .Values.dashboard.enabled }}
+            - --dashboard
+            {{- end }}
+            - --qtable={{ .Values.healer.persistence.path }}
+          env:
+            - name: PROMETHEUS_URL
+              value: {{ .Values.prometheus.url }}
+            - name: NAMESPACE
+              value: {{ .Values.target.namespace }}
+            - name: TARGET_WORKLOAD
+              value: {{ .Values.target.workload }}
+            - name: LEARNING_RATE
+              value: "{{ .Values.healer.agent.learningRate }}"
+            - name: DISCOUNT_FACTOR
+              value: "{{ .Values.healer.agent.discountFactor }}"
+            - name: EXPLORATION_RATE
+              value: "{{ .Values.healer.agent.explorationRate }}"
+            - name: ACTION_COOLDOWN
+              value: "{{ .Values.healer.rateLimit.cooldownSeconds }}s"
+            {{- if .Values.alerting.enabled }}
+            - name: SLACK_WEBHOOK
+              value: {{ .Values.alerting.slack.webhookUrl | quote }}
+            - name: DISCORD_WEBHOOK
+              value: {{ .Values.alerting.discord.webhookUrl | quote }}
+            - name: WEBHOOK_URL
+              value: {{ .Values.alerting.genericWebhook.url | quote }}
+            - name: ALERT_MIN_SEVERITY
+              value: {{ .Values.alerting.minSeverity }}
+            {{- end }}
+          ports:
+            {{- if .Values.dashboard.enabled }}
+            - name: dashboard
+              containerPort: {{ .Values.dashboard.port }}
+              protocol: TCP
+            {{- end }}
+          {{- if .Values.healer.persistence.enabled }}
+          volumeMounts:
+            - name: data
+              mountPath: /data
+          {{- end }}
+          resources:
+            {{- toYaml .Values.resources.healer | nindent 12 }}
+          livenessProbe:
+            httpGet:
+              path: /api/stats
+              port: dashboard
+            initialDelaySeconds: 10
+            periodSeconds: 30
+          readinessProbe:
+            httpGet:
+              path: /api/stats
+              port: dashboard
+            initialDelaySeconds: 5
+            periodSeconds: 10
+      {{- if .Values.healer.persistence.enabled }}
+      volumes:
+        - name: data
+          emptyDir: {}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
